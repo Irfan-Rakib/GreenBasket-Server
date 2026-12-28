@@ -291,6 +291,24 @@ check("admin reviews endpoint", adminReviews.status === 200 && adminReviews.body
 const adminApplications = await api("/api/admin/applications", { token: adminToken });
 check("admin applications endpoint", adminApplications.status === 200 && adminApplications.body?.applications?.length === 1, JSON.stringify(adminApplications.body?.applications?.length));
 
+const contact = await api("/api/contact", {
+  method: "POST",
+  body: { name: "Contact Tester", email: "contact@test.test", subject: "Help", message: "Hello there" },
+});
+check("contact message submitted", contact.status === 201 && !!contact.body?._id, JSON.stringify(contact.raw));
+
+const newsletter = await api("/api/contact/newsletter", {
+  method: "POST",
+  body: { email: "newsletter@test.test" },
+});
+check("newsletter subscribed", [200, 201].includes(newsletter.status) && !!(newsletter.body?._id || newsletter.raw?.data?._id), `status=${newsletter.status} body=${JSON.stringify(newsletter.body)} raw=${JSON.stringify(newsletter.raw)}`);
+
+const duplicateNewsletter = await api("/api/contact/newsletter", {
+  method: "POST",
+  body: { email: "newsletter@test.test" },
+});
+check("duplicate newsletter blocked", duplicateNewsletter.status === 409, JSON.stringify(duplicateNewsletter.raw));
+
 const userReviews = await api(`/api/reviews/user/${buyer2Id}`, { token: buyer2Token });
 check("user reviews endpoint", userReviews.status === 200 && userReviews.body?.some((r) => r._id === review.body?._id), JSON.stringify(userReviews.body));
 

@@ -70,7 +70,7 @@ export const createCheckoutSession = async (orderId) => {
     ],
     mode: "payment",
     success_url: `${process.env.FRONTEND_URL}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${process.env.FRONTEND_URL}/payment/cancel`,
+    cancel_url: `${process.env.FRONTEND_URL}/payment/cancel?orderId=${order._id}`,
     metadata: {
       orderId: order._id.toString(),
       listingId: order.listingId.toString(),
