@@ -58,7 +58,7 @@ const reviewPipeline = (match) => [
       localField: "reviewerId",
       foreignField: "_id",
       as: "reviewer",
-      pipeline: [{ $project: { passwordHash: 0 } }],
+      pipeline: [{ $project: { passwordHash: 0, tokenVersion: 0 } }],
     },
   },
   { $unwind: { path: "$reviewer", preserveNullAndEmptyArrays: true } },

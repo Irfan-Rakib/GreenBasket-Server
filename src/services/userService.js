@@ -1,4 +1,5 @@
 import { getDB } from "../config/db.js";
+import { resolveProfileImage } from "./imageService.js";
 import { ObjectId } from "mongodb";
 
 const PUBLIC_USER = {
@@ -9,6 +10,7 @@ const PUBLIC_USER = {
   address: 1,
   role: 1,
   sellerStatus: 1,
+  storeId: 1,
   businessName: 1,
   businessDescription: 1,
   isBanned: 1,
@@ -27,7 +29,7 @@ export const getUserById = async (userId) => {
   const db = getDB();
   const user = await db
     .collection("users")
-    .findOne({ _id: toObjectId(userId) }, { projection: { passwordHash: 0 } });
+    .findOne({ _id: toObjectId(userId) }, { projection: { passwordHash: 0, tokenVersion: 0 } });
   if (!user) throw Object.assign(new Error("User not found"), { statusCode: 404 });
   return user;
 };
@@ -37,7 +39,11 @@ export const updateProfile = async (userId, updates) => {
   const allowed = ["name", "profileImage", "phone", "address", "businessName", "businessDescription"];
   const set = {};
   for (const key of allowed) {
-    if (updates[key] !== undefined) set[key] = updates[key];
+    if (key === "profileImage" && updates[key] !== undefined) {
+      set[key] = await resolveProfileImage(updates[key]);
+    } else if (updates[key] !== undefined) {
+      set[key] = updates[key];
+    }
   }
   if (Object.keys(set).length === 0) {
     throw Object.assign(new Error("No valid profile fields provided"), { statusCode: 400 });
@@ -47,7 +53,7 @@ export const updateProfile = async (userId, updates) => {
   const result = await db.collection("users").findOneAndUpdate(
     { _id: toObjectId(userId) },
     { $set: set },
-    { returnDocument: "after", includeResultMetadata: true, projection: { passwordHash: 0 } }
+    { returnDocument: "after", includeResultMetadata: true, projection: { passwordHash: 0, tokenVersion: 0 } }
   );
   if (!result.value) throw Object.assign(new Error("User not found"), { statusCode: 404 });
   return result.value;
@@ -72,7 +78,7 @@ export const getAllUsers = async (filter = {}, options = {}) => {
 
   const skip = (page - 1) * limit;
   const [users, total] = await Promise.all([
-    db.collection("users").find(query, { projection: { passwordHash: 0 } }).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+    db.collection("users").find(query, { projection: { passwordHash: 0, tokenVersion: 0 } }).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
     db.collection("users").countDocuments(query),
   ]);
 
@@ -84,7 +90,7 @@ export const banUser = async (userId, isBanned) => {
   const result = await db.collection("users").findOneAndUpdate(
     { _id: toObjectId(userId) },
     { $set: { isBanned: Boolean(isBanned), updatedAt: new Date() } },
-    { returnDocument: "after", includeResultMetadata: true, projection: { passwordHash: 0 } }
+    { returnDocument: "after", includeResultMetadata: true, projection: { passwordHash: 0, tokenVersion: 0 } }
   );
   if (!result.value) throw Object.assign(new Error("User not found"), { statusCode: 404 });
   return result.value;
@@ -95,7 +101,7 @@ export const promoteToSeller = async (userId) => {
   const result = await db.collection("users").findOneAndUpdate(
     { _id: toObjectId(userId) },
     { $set: { role: "seller", sellerStatus: "approved", updatedAt: new Date() } },
-    { returnDocument: "after", includeResultMetadata: true, projection: { passwordHash: 0 } }
+    { returnDocument: "after", includeResultMetadata: true, projection: { passwordHash: 0, tokenVersion: 0 } }
   );
   if (!result.value) throw Object.assign(new Error("User not found"), { statusCode: 404 });
   return result.value;

@@ -25,7 +25,7 @@ const listingPipeline = (match) => [
       let: { sellerId: "$sellerId" },
       pipeline: [
         { $match: { $expr: { $eq: ["$_id", "$$sellerId"] } } },
-        { $project: { passwordHash: 0 } },
+        { $project: { passwordHash: 0, tokenVersion: 0 } },
       ],
       as: "seller",
     },

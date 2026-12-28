@@ -61,15 +61,20 @@ export const deleteCategory = async (id) => {
 export const seedDefaultCategories = async () => {
   const db = getDB();
   const defaults = [
-    { name: "Electronics", description: "Phones, laptops, gadgets and accessories", isActive: true },
-    { name: "Furniture", description: "Home and office furniture", isActive: true },
-    { name: "Vehicles", description: "Cars, bikes and other vehicles", isActive: true },
-    { name: "Books", description: "Books, novels and educational materials", isActive: true },
-    { name: "Fashion", description: "Clothing, shoes and accessories", isActive: true },
-    { name: "Home Appliances", description: "Kitchen and home appliances", isActive: true },
+    { name: "Fresh Produce", description: "Seasonal fruit, vegetables and fresh herbs", isActive: true },
+    { name: "Dairy & Eggs", description: "Milk, cheese, yogurt and farm-fresh eggs", isActive: true },
+    { name: "Meat & Seafood", description: "Fresh cuts, poultry and responsibly sourced seafood", isActive: true },
+    { name: "Bakery", description: "Freshly baked bread, pastries and treats", isActive: true },
+    { name: "Pantry", description: "Everyday staples, grains, sauces and spices", isActive: true },
+    { name: "Drinks", description: "Juices, coffee, tea and refreshing drinks", isActive: true },
+    { name: "Household", description: "Thoughtful everyday essentials for your home", isActive: true },
   ];
   for (const cat of defaults) {
     const exists = await db.collection("categories").findOne({ name: cat.name });
     if (!exists) await db.collection("categories").insertOne({ ...cat, createdAt: new Date() });
   }
+  await db.collection("categories").updateMany(
+    { name: { $in: ["Electronics", "Furniture", "Vehicles", "Books", "Fashion", "Home Appliances"] } },
+    { $set: { isActive: false } }
+  );
 };

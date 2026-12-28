@@ -3,8 +3,8 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 import * as orderService from "../services/orderService.js";
 
 export const createOrder = asyncHandler(async (req, res) => {
-  const { listingId, shippingAddress } = req.body;
-  const order = await orderService.createOrder(req.user.userId, listingId, shippingAddress);
+  const { shippingAddress, paymentMethod } = req.body;
+  const order = await orderService.createOrder(req.user.userId, shippingAddress, paymentMethod);
   ApiResponse.success(res, order, "Order created", 201);
 });
 
@@ -37,7 +37,13 @@ export const getAllOrders = asyncHandler(async (req, res) => {
 
 export const updateOrderStatus = asyncHandler(async (req, res) => {
   const { status } = req.body;
-  const order = await orderService.updateOrderStatus(req.params.id, status, req.user.userId, req.user.role);
+  const order = await orderService.updateOrderStatus(
+    req.params.id,
+    status,
+    req.user.userId,
+    req.user.role,
+    req.user.storeId
+  );
   ApiResponse.success(res, order, "Order status updated");
 });
 
@@ -47,6 +53,6 @@ export const markDelivered = asyncHandler(async (req, res) => {
 });
 
 export const markShipped = asyncHandler(async (req, res) => {
-  const order = await orderService.markShipped(req.params.id, req.user.userId);
+  const order = await orderService.markShipped(req.params.id, req.user.userId, req.user.storeId);
   ApiResponse.success(res, order, "Order marked shipped");
 });

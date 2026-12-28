@@ -1,10 +1,10 @@
 import express from "express";
-import { authenticate, requireAdmin, requireSeller } from "../middleware/auth.js";
+import { authenticate, authorize, requireAdmin, requireSeller } from "../middleware/auth.js";
 import * as orderController from "../controllers/orderController.js";
 
 const router = express.Router();
 
-router.post("/", authenticate, orderController.createOrder);
+router.post("/", authenticate, authorize("user"), orderController.createOrder);
 router.get("/", authenticate, orderController.getMyOrders);
 router.get("/seller", authenticate, requireSeller, orderController.getSellerOrders);
 router.get("/all", authenticate, requireAdmin, orderController.getAllOrders);

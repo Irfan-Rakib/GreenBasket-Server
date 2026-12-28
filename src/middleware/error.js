@@ -15,11 +15,13 @@ export const errorHandler = (err, req, res, next) => {
     return ApiResponse.error(res, `${field} already exists`, 409);
   }
 
-  return ApiResponse.error(
-    res,
-    process.env.NODE_ENV === "development" ? err.message : "Internal server error",
-    err.statusCode || 500
-  );
+  const statusCode = err.statusCode || 500;
+  const message =
+    statusCode < 500 || process.env.NODE_ENV === "development"
+      ? err.message
+      : "Internal server error";
+
+  return ApiResponse.error(res, message, statusCode);
 };
 
 export const notFoundHandler = (req, res) => {
