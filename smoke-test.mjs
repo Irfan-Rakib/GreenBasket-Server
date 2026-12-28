@@ -73,6 +73,8 @@ await db.collection("users").insertOne({
 const adminLogin = await login("admin@greenbasket.test", "Admin@123");
 check("admin login", !!adminLogin, JSON.stringify(adminLogin));
 const adminToken = adminLogin?.token;
+const adminMe = await api("/api/auth/me", { token: adminToken });
+check("auth current user", adminMe.status === 200 && adminMe.body?.role === "admin", JSON.stringify(adminMe.raw));
 
 const buyerReg = await register("Buyer Test", "buyer@test.test", "Buyer@123", "user");
 check("buyer registration", buyerReg.status === 201, JSON.stringify(buyerReg.raw));
@@ -308,6 +310,15 @@ const duplicateNewsletter = await api("/api/contact/newsletter", {
   body: { email: "newsletter@test.test" },
 });
 check("duplicate newsletter blocked", duplicateNewsletter.status === 409, JSON.stringify(duplicateNewsletter.raw));
+
+const adminUsers = await api("/api/admin/users?limit=100", { token: adminToken });
+check("admin users list", adminUsers.status === 200 && Array.isArray(adminUsers.body?.users) && adminUsers.body?.users?.some((u) => u.role === "admin"), JSON.stringify(adminUsers.body));
+
+const searchedUsers = await api("/api/admin/users?search=Buyer", { token: adminToken });
+check("admin user search", searchedUsers.status === 200 && searchedUsers.body?.users?.some((u) => u.name.includes("Buyer")), JSON.stringify(searchedUsers.body));
+
+const promoted = await api(`/api/admin/users/${buyer2Id}/promote`, { method: "PATCH", token: adminToken });
+check("admin promote user", promoted.status === 200 && promoted.body?.role === "seller" && promoted.body?.sellerStatus === "approved", JSON.stringify(promoted.raw));
 
 const userReviews = await api(`/api/reviews/user/${buyer2Id}`, { token: buyer2Token });
 check("user reviews endpoint", userReviews.status === 200 && userReviews.body?.some((r) => r._id === review.body?._id), JSON.stringify(userReviews.body));
