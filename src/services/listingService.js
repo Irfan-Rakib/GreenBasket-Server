@@ -31,6 +31,8 @@ const buildMatch = ({ filter = {}, options = {}, includeAll = false } = {}) => {
     ];
   }
 
+  if (filter.isFeatured === true || filter.isFeatured === "true") query.isFeatured = true;
+
   if (filter.categoryId) {
     const categoryId = /^[0-9a-fA-F]{24}$/.test(String(filter.categoryId))
       ? new ObjectId(filter.categoryId)

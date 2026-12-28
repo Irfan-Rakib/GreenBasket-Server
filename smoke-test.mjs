@@ -134,6 +134,7 @@ check("second buyer registration", buyer2Reg.status === 201, JSON.stringify(buye
 const buyer2Login = await login("buyer2@test.test", "Buyer2@123");
 check("second buyer login", !!buyer2Login, JSON.stringify(buyer2Login));
 const buyer2Token = buyer2Login?.token;
+const buyer2Id = buyer2Reg?.body?.user?._id || buyer2Reg?.body?.user?.id;
 
 const created = await api("/api/listings", {
   method: "POST",
@@ -176,6 +177,17 @@ check(
     && typeof filtered.body?.total === "number"
     && typeof filtered.body?.totalPages === "number",
   JSON.stringify(filtered.body)
+);
+
+await db.collection("listings").updateOne(
+  { _id: new ObjectId(listingId) },
+  { $set: { isFeatured: true, updatedAt: new Date() } }
+);
+const featured = await api("/api/listings?isFeatured=true&limit=100");
+check(
+  "featured listing filter",
+  featured.status === 200 && featured.body?.listings?.some((l) => l._id === listingId),
+  JSON.stringify(featured.body)
 );
 
 const wishlist = await api("/api/wishlist", { token: buyer2Token });
@@ -278,6 +290,18 @@ const adminReviews = await api("/api/admin/reviews", { token: adminToken });
 check("admin reviews endpoint", adminReviews.status === 200 && adminReviews.body?.some((r) => r.orderId === orderId), JSON.stringify(adminReviews.body));
 const adminApplications = await api("/api/admin/applications", { token: adminToken });
 check("admin applications endpoint", adminApplications.status === 200 && adminApplications.body?.applications?.length === 1, JSON.stringify(adminApplications.body?.applications?.length));
+
+const userReviews = await api(`/api/reviews/user/${buyer2Id}`, { token: buyer2Token });
+check("user reviews endpoint", userReviews.status === 200 && userReviews.body?.some((r) => r._id === review.body?._id), JSON.stringify(userReviews.body));
+
+const otherDelete = await api(`/api/reviews/${review.body?._id}`, { method: "DELETE", token: buyerToken });
+check("non-owner cannot delete review", otherDelete.status === 403, JSON.stringify(otherDelete.raw));
+
+const deleteOwnReview = await api(`/api/reviews/${review.body?._id}`, { method: "DELETE", token: buyer2Token });
+check("buyer can delete own review", deleteOwnReview.status === 200, JSON.stringify(deleteOwnReview.raw));
+
+const forbiddenDelete = await api(`/api/reviews/${review.body?._id}`, { method: "DELETE", token: adminToken });
+check("deleted review cannot be deleted again", forbiddenDelete.status === 404, JSON.stringify(forbiddenDelete.raw));
 
 server.close();
 await mongod.stop();

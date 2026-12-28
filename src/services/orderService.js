@@ -76,6 +76,16 @@ export const createOrder = async (buyerId, listingId, shippingAddress) => {
   if (!buyer) throw Object.assign(new Error("Buyer not found"), { statusCode: 404 });
   if (buyer.isBanned) throw Object.assign(new Error("Account is banned"), { statusCode: 403 });
 
+  const existingPending = await db.collection("orders").findOne({
+    listingId: listing._id,
+    buyerId: new ObjectId(buyerId),
+    status: "pending",
+    paymentStatus: "unpaid",
+  });
+  if (existingPending) {
+    return { ...existingPending, _id: existingPending._id.toString() };
+  }
+
   const activeOrder = await db.collection("orders").findOne({
     listingId: listing._id,
     status: { $in: ["pending", "confirmed", "shipped"] },

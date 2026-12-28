@@ -16,6 +16,7 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
 import { connectDB } from "./config/db.js";
 import * as categoryService from "./services/categoryService.js";
 
@@ -41,6 +42,7 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api", contactRoutes);
 app.use("/api", healthRoutes);
 
 app.use(notFoundHandler);

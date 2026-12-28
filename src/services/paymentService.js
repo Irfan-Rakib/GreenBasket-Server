@@ -194,6 +194,30 @@ export const getAllPayments = async () => {
       },
     },
     { $unwind: { path: "$order", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "users",
+        let: { buyerId: "$order.buyerId" },
+        pipeline: [
+          { $match: { $expr: { $eq: ["$_id", "$$buyerId"] } } },
+          { $project: { passwordHash: 0 } },
+        ],
+        as: "buyer",
+      },
+    },
+    { $unwind: { path: "$buyer", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "users",
+        let: { sellerId: "$order.sellerId" },
+        pipeline: [
+          { $match: { $expr: { $eq: ["$_id", "$$sellerId"] } } },
+          { $project: { passwordHash: 0 } },
+        ],
+        as: "seller",
+      },
+    },
+    { $unwind: { path: "$seller", preserveNullAndEmptyArrays: true } },
   ]).toArray();
 };
 

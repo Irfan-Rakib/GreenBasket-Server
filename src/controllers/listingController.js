@@ -10,7 +10,7 @@ export const createListing = asyncHandler(async (req, res) => {
 
 export const getListings = asyncHandler(async (req, res) => {
   const filter = {};
-  for (const key of ["categoryId", "minPrice", "maxPrice", "condition", "location", "status"]) {
+  for (const key of ["categoryId", "minPrice", "maxPrice", "condition", "location", "status", "isFeatured"]) {
     if (req.query[key] !== undefined && req.query[key] !== "") filter[key] = req.query[key];
   }
   const includeAll = req.query.includeAll === "true" || req.query.admin === "true";
@@ -24,7 +24,7 @@ export const getListings = asyncHandler(async (req, res) => {
 
 export const getAdminListings = asyncHandler(async (req, res) => {
   const filter = {};
-  for (const key of ["categoryId", "minPrice", "maxPrice", "condition", "location", "status"]) {
+  for (const key of ["categoryId", "minPrice", "maxPrice", "condition", "location", "status", "isFeatured"]) {
     if (req.query[key] !== undefined && req.query[key] !== "") filter[key] = req.query[key];
   }
   const result = await listingService.getListings(filter, {

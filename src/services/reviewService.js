@@ -89,8 +89,18 @@ export const getAllReviews = async () => {
   return db.collection("reviews").aggregate(reviewPipeline({})).toArray();
 };
 
-export const deleteReview = async (reviewId) => {
+export const getReviewsForUser = async (userId) => {
   const db = getDB();
-  const result = await db.collection("reviews").deleteOne({ _id: new ObjectId(reviewId) });
+  return db.collection("reviews").aggregate(reviewPipeline({ reviewerId: toObjectId(userId, "userId") })).toArray();
+};
+
+export const deleteReview = async (reviewId, userId, isAdmin) => {
+  const db = getDB();
+  const review = await db.collection("reviews").findOne({ _id: toObjectId(reviewId, "reviewId") });
+  if (!review) throw Object.assign(new Error("Review not found"), { statusCode: 404 });
+  if (!isAdmin && String(review.reviewerId) !== String(userId)) {
+    throw Object.assign(new Error("Not authorized to delete this review"), { statusCode: 403 });
+  }
+  const result = await db.collection("reviews").deleteOne({ _id: review._id });
   return { deleted: result.deletedCount > 0 };
 };

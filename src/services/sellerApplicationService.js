@@ -58,11 +58,27 @@ export const getSellerApplications = async (filter = {}, options = {}) => {
   const query = { ...filter };
   if (query.userId && typeof query.userId === "string") query.userId = new ObjectId(query.userId);
   const skip = (page - 1) * limit;
-  const [apps, total] = await Promise.all([
-    db.collection("sellerApplications").find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+  const pipeline = [
+    { $match: query },
+    {
+      $lookup: {
+        from: "users",
+        localField: "userId",
+        foreignField: "_id",
+        as: "user",
+        pipeline: [{ $project: { passwordHash: 0 } }],
+      },
+    },
+    { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
+    { $sort: { createdAt: -1 } },
+    { $skip: skip },
+    { $limit: limit },
+  ];
+  const [applications, total] = await Promise.all([
+    db.collection("sellerApplications").aggregate(pipeline).toArray(),
     db.collection("sellerApplications").countDocuments(query),
   ]);
-  return { applications: apps, total, page, limit, totalPages: Math.ceil(total / limit) };
+  return { applications, total, page, limit, totalPages: Math.ceil(total / limit) };
 };
 
 export const getApplicationByUserId = async (userId) => {

@@ -22,7 +22,12 @@ export const getAllReviews = asyncHandler(async (req, res) => {
   ApiResponse.success(res, reviews, "Reviews fetched");
 });
 
+export const getUserReviews = asyncHandler(async (req, res) => {
+  const reviews = await reviewService.getReviewsForUser(req.params.userId);
+  ApiResponse.success(res, reviews, "User reviews fetched");
+});
+
 export const deleteReview = asyncHandler(async (req, res) => {
-  await reviewService.deleteReview(req.params.id);
+  await reviewService.deleteReview(req.params.id, req.user.userId, req.user.role === "admin");
   ApiResponse.success(res, null, "Review deleted");
 });
