@@ -9,7 +9,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 });
 
 export const getOrder = asyncHandler(async (req, res) => {
-  const order = await orderService.getOrderById(req.params.id);
+  const order = await orderService.getOrderById(req.params.id, req.user);
   ApiResponse.success(res, order, "Order fetched");
 });
 
@@ -24,7 +24,14 @@ export const getSellerOrders = asyncHandler(async (req, res) => {
 });
 
 export const getAllOrders = asyncHandler(async (req, res) => {
-  const result = await orderService.getOrders({}, req.query);
+  const filter = {};
+  if (req.query.status) filter.status = req.query.status;
+  if (req.query.paymentStatus) filter.paymentStatus = req.query.paymentStatus;
+  if (req.query.listingId) filter.listingId = req.query.listingId;
+  const result = await orderService.getOrders(filter, {
+    ...req.query,
+    search: req.query.search,
+  });
   ApiResponse.success(res, result, "All orders fetched");
 });
 

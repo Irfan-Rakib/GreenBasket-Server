@@ -1,10 +1,10 @@
-import { connectDB } from "./config/db.js";
+import { connectDB, getDB } from "./config/db.js";
 import bcrypt from "bcryptjs";
 
 const seed = async () => {
   try {
     await connectDB();
-    const db = require("./config/db.js").getDB();
+    const db = getDB();
 
     const hash = await bcrypt.hash("Admin@123", 10);
     const admin = await db.collection("users").findOneAndUpdate(

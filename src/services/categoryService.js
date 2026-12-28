@@ -41,7 +41,7 @@ export const updateCategory = async (id, updates) => {
   const result = await db.collection("categories").findOneAndUpdate(
     { _id: new ObjectId(id) },
     { $set: set },
-    { returnDocument: "after" }
+    { returnDocument: "after", includeResultMetadata: true }
   );
   if (!result.value) throw Object.assign(new Error("Category not found"), { statusCode: 404 });
   return result.value;

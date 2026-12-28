@@ -9,6 +9,7 @@ router.get("/all", authenticate, requireAdmin, categoryController.getAllCategori
 router.post("/", authenticate, requireAdmin, categoryController.createCategory);
 router.get("/:id", categoryController.getCategory);
 router.put("/:id", authenticate, requireAdmin, categoryController.updateCategory);
+router.patch("/:id", authenticate, requireAdmin, categoryController.updateCategory);
 router.delete("/:id", authenticate, requireAdmin, categoryController.deleteCategory);
 
 export default router;

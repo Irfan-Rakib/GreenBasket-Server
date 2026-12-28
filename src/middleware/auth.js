@@ -1,5 +1,8 @@
 import jwt from "jsonwebtoken";
+import { ObjectId } from "mongodb";
 import { getDB } from "../config/db.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-in-production";
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
@@ -29,7 +32,10 @@ export const authenticate = asyncHandler(async (req, res, next) => {
   try {
     const decoded = verifyToken(token);
     const db = getDB();
-    const user = await db.collection("users").findOne({ _id: new (require("mongodb").ObjectId)(decoded.userId) });
+    const user = await db.collection("users").findOne(
+      { _id: new ObjectId(decoded.userId) },
+      { projection: { passwordHash: 0 } }
+    );
 
     if (!user) {
       return ApiResponse.error(res, "User not found", 401);
@@ -45,6 +51,12 @@ export const authenticate = asyncHandler(async (req, res, next) => {
       role: user.role,
       sellerStatus: user.sellerStatus,
       name: user.name,
+      profileImage: user.profileImage,
+      phone: user.phone,
+      address: user.address,
+      businessName: user.businessName,
+      businessDescription: user.businessDescription,
+      isBanned: user.isBanned,
     };
     next();
   } catch (err) {

@@ -83,7 +83,7 @@ export const updateProfile = async (userId, updates) => {
   const result = await db.collection("users").findOneAndUpdate(
     { _id: new ObjectId(userId) },
     { $set: set },
-    { returnDocument: "after" }
+    { returnDocument: "after", includeResultMetadata: true }
   );
   if (!result.value) throw Object.assign(new Error("User not found"), { statusCode: 404 });
   return result.value;
@@ -94,7 +94,7 @@ export const banUser = async (userId, isBanned) => {
   const result = await db.collection("users").findOneAndUpdate(
     { _id: new ObjectId(userId) },
     { $set: { isBanned, updatedAt: new Date() } },
-    { returnDocument: "after" }
+    { returnDocument: "after", includeResultMetadata: true }
   );
   if (!result.value) throw Object.assign(new Error("User not found"), { statusCode: 404 });
   return result.value;
