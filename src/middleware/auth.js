@@ -1,0 +1,74 @@
+import jwt from "jsonwebtoken";
+import { getDB } from "../config/db.js";
+
+const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-in-production";
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
+
+export const generateToken = (userId, role) =>
+  jwt.sign({ userId, role }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+
+export const verifyToken = (token) =>
+  jwt.verify(token, JWT_SECRET);
+
+export const authenticate = asyncHandler(async (req, res, next) => {
+  let token = null;
+
+  if (
+    req.headers.authorization &&
+    req.headers.authorization.startsWith("Bearer ")
+  ) {
+    token = req.headers.authorization.split(" ")[1];
+  } else if (req.cookies && req.cookies.token) {
+    token = req.cookies.token;
+  }
+
+  if (!token) {
+    return ApiResponse.error(res, "Authentication required", 401);
+  }
+
+  try {
+    const decoded = verifyToken(token);
+    const db = getDB();
+    const user = await db.collection("users").findOne({ _id: new (require("mongodb").ObjectId)(decoded.userId) });
+
+    if (!user) {
+      return ApiResponse.error(res, "User not found", 401);
+    }
+
+    if (user.isBanned) {
+      return ApiResponse.error(res, "Account is banned", 403);
+    }
+
+    req.user = {
+      userId: user._id.toString(),
+      email: user.email,
+      role: user.role,
+      sellerStatus: user.sellerStatus,
+      name: user.name,
+    };
+    next();
+  } catch (err) {
+    return ApiResponse.error(res, "Invalid or expired token", 401);
+  }
+});
+
+export const authorize = (...roles) => (req, res, next) => {
+  if (!req.user || !roles.includes(req.user.role)) {
+    return ApiResponse.error(res, "Insufficient permissions", 403);
+  }
+  next();
+};
+
+export const requireSeller = (req, res, next) => {
+  if (!req.user || req.user.role !== "seller") {
+    return ApiResponse.error(res, "Seller access required", 403);
+  }
+  if (req.user.sellerStatus !== "approved") {
+    return ApiResponse.error(res, "Seller account not approved", 403);
+  }
+  next();
+};
+
+export const requireAdmin = authorize("admin");
+
+export { JWT_SECRET };
