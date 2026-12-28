@@ -1,10 +1,22 @@
-# GreenBasket Server
+# GreenBasket Backend API
 
 Express API for the GreenBasket grocery marketplace. It handles authentication, store and product management, carts, orders, payments, dashboards, and the grocery assistant.
 
 ## Live API
 
 No public API deployment URL is configured yet. For local development, the health endpoint is [http://localhost:8000/api/health](http://localhost:8000/api/health).
+
+## Architecture
+
+```text
+Next.js client ── HTTP/JSON + JWT ──> Express API ──> MongoDB
+                                           ├───────> Stripe Checkout
+                                           ├───────> Gemini API
+                                           ├───────> ImgBB
+                                           └───────> SMTP provider
+```
+
+The API is an independent Node.js project. Start it from `app/`; the frontend is maintained separately in [`web/`](../web/README.md).
 
 ## Stack
 
@@ -15,6 +27,17 @@ No public API deployment URL is configured yet. For local development, the healt
 - Stripe Checkout and cash on delivery
 - Gemini grocery assistant and ImgBB image uploads
 
+## Source layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/server.js` | Local Express startup, MongoDB connection, and category bootstrap |
+| `api.js` | Vercel serverless handler |
+| `src/routes/` | HTTP route definitions and authentication/role guards |
+| `src/controllers/` | Request validation and response handling |
+| `src/services/` | MongoDB queries and business rules |
+| `src/models/` | Collection names and indexes |
+
 ## Run locally
 
 From the project root, use a terminal for the server:
@@ -24,21 +47,33 @@ cd app
 npm install
 ```
 
-Create `app/.env` and configure the required values below. Do not copy credentials from an example or commit this file.
+Create `app/.env` and configure the values below. The database URI and database name have local defaults, but set both explicitly for production. Do not copy credentials from an example or commit this file.
+
+Minimal local configuration:
+
+```dotenv
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DB_NAME=greenbasket
+JWT_SECRET=replace-with-a-unique-random-secret
+FRONTEND_URL=http://localhost:3000
+PORT=8000
+```
+
+The values above are placeholders for local development. Use a unique, high-entropy `JWT_SECRET` and your own MongoDB URI.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `MONGODB_URI` | Yes | MongoDB connection string |
-| `MONGODB_DB_NAME` | Yes | Database name |
+| `MONGODB_URI` | Production | MongoDB connection string; defaults to local MongoDB |
+| `MONGODB_DB_NAME` | Production | Database name; defaults to `greenbasket` (`MONGODB_DATABASE` is also supported) |
 | `JWT_SECRET` | Yes | Secret used to sign API access tokens |
-| `FRONTEND_URL` | Production | Frontend origin allowed by CORS; use `http://localhost:3000` locally |
+| `FRONTEND_URL` | Stripe and production | Frontend origin for CORS and Stripe redirects; use `http://localhost:3000` locally |
 | `PORT` | No | API port; defaults to `8000` |
 | `JWT_EXPIRES_IN` | No | Token lifetime; defaults to `7d` |
 | `STRIPE_SECRET_KEY` | Stripe payments | Stripe secret key for hosted Checkout |
 | `GEMINI_API_KEY` | AI assistant | Gemini API key; required for AI responses |
 | `IMGBB_API_KEY` | Image uploads | Enables profile and product photo uploads; image URLs work without it |
 | `SMTP_HOST`, `SMTP_FROM` | Password reset email | SMTP server and sender address |
-| `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | No | Optional SMTP connection settings |
+| `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | No | Optional SMTP connection settings; port `587` is the default |
 | `GOOGLE_CLIENT_ID` | Google sign-in | OAuth client ID used to verify Google credentials |
 
 Keep secrets in environment variables. Use test credentials for local payment testing and never put server secrets in frontend variables.
@@ -63,22 +98,46 @@ The API listens on `http://localhost:8000` by default. On startup it connects to
 The seed command prints development credentials. Use these only locally; replace or remove the seeded accounts before deploying.
 It creates users but does not create a store or products. Default categories are ensured when the API starts. An administrator must assign a store to the approved manager account before it can manage inventory.
 
-## API areas
+## Testing
 
-All API routes use the `/api` prefix.
+Run the smoke suite from `app/`:
 
-| Area | Routes |
+```powershell
+npm test
+```
+
+The suite uses `mongodb-memory-server` and mocks external provider calls; it does not perform real Stripe charges, send email, or require live Gemini/ImgBB keys.
+
+## API reference
+
+All endpoints use the `/api` prefix. Protected endpoints accept `Authorization: Bearer <token>`.
+
+| Method and route | Access | Purpose |
+| --- | --- | --- |
+| `GET /api/health` | Public | Health check |
+| `POST /api/auth/register`, `POST /api/auth/login` | Public | Create an account or sign in |
+| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | Public | Request and complete a password reset |
+| `GET /api/products` | Public | Search, filter, sort, and paginate active products |
+| `GET /api/stores` | Public | Browse active stores |
+| `GET /api/cart`, `/api/cart/items` | Customer | Read and update the persistent cart |
+| `POST /api/orders` | Customer | Place an order from the cart |
+| `GET /api/orders` | Customer | Read the signed-in customer's orders |
+| `GET /api/orders/seller` | Approved manager | Read orders for the assigned store |
+| `POST /api/payments/checkout`, `/api/payments/verify`, `/api/payments/cancel` | Customer | Create, verify, or cancel Stripe Checkout |
+| `GET /api/dashboard/{admin,seller,buyer}/stats` | Role-specific | Read live dashboard analytics |
+| `POST /api/ai/chat`, `GET /api/ai/recommendations` | Authenticated | Ask the Gemini grocery assistant or request product recommendations |
+| `/api/seller-applications/*` | Authenticated / admin | Apply to manage a store and review applications |
+| `/api/admin/*` | Admin | Manage accounts, stores, products, orders, and transactions |
+
+## Roles and access
+
+| Role | Capabilities |
 | --- | --- |
-| Authentication | `/api/auth`, `/api/users` |
-| Products and categories | `/api/products`, `/api/listings`, `/api/categories` |
-| Stores and carts | `/api/stores`, `/api/cart` |
-| Orders and payments | `/api/orders`, `/api/payments` |
-| Applications and reviews | `/api/seller-applications`, `/api/reviews` |
-| Dashboards and admin | `/api/dashboard`, `/api/admin` |
-| Grocery assistant | `/api/ai/chat`, `/api/ai/recommendations` |
-| Health | `/api/health` |
+| `user` | Shop, manage a cart, place orders, and manage customer account features |
+| `seller` | Manage products and orders only after approval and assignment to a store |
+| `admin` | Review manager applications and administer stores, users, products, orders, and transactions |
 
-Protected endpoints accept a JWT as a Bearer token. Only customers (`user`) can place orders. Store managers (`seller`) must be approved and assigned a store; their product, order, and analytics access is limited to that assigned store.
+Only customers can place grocery orders. Manager product operations, order queries, and dashboard analytics are scoped to the manager's currently assigned store.
 
 ## Payments and order lifecycle
 
@@ -90,6 +149,8 @@ Protected endpoints accept a JWT as a Bearer token. Only customers (`user`) can 
 ## Deployment
 
 The `vercel.json` serverless entry point is `api.js`. Configure the same required environment variables in the deployment platform. The local `src/server.js` entry point is used by `npm run dev` and `npm start`.
+
+Before deploying, configure the production MongoDB database, a unique `JWT_SECRET`, the exact frontend origin in `FRONTEND_URL`, and the provider keys needed by enabled features. Stripe Checkout uses redirects and server-side verification; this project does not configure Stripe webhooks.
 
 ## Troubleshooting
 
