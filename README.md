@@ -4,7 +4,7 @@ Express API for the GreenBasket grocery marketplace. It handles authentication, 
 
 ## Live API
 
-No public API deployment URL is configured yet. For local development, the health endpoint is [https://greenbasket-server-mu.vercel.app/api/health](http://localhost:8000/api/health).
+The API is deployed at [greenbasket-server-mu.vercel.app](https://greenbasket-server-mu.vercel.app). Check its [health endpoint](https://greenbasket-server-mu.vercel.app/api/health).
 
 ## Architecture
 
@@ -70,7 +70,7 @@ The values above are placeholders for local development. Use a unique, high-entr
 | `PORT`                                                   | No                    | API port; defaults to `8000`                                                       |
 | `JWT_EXPIRES_IN`                                         | No                    | Token lifetime; defaults to `7d`                                                   |
 | `STRIPE_SECRET_KEY`                                      | Stripe payments       | Stripe secret key for hosted Checkout                                              |
-| `GEMINI_API_KEY`                                         | AI assistant          | Gemini API key; required for AI responses                                          |
+| `GEMINI_API_KEY`                                         | Express AI routes     | Gemini key for this API's `/api/ai/*` endpoints; the website chat uses the key configured in `web/` |
 | `IMGBB_API_KEY`                                          | Image uploads         | Enables profile and product photo uploads; image URLs work without it              |
 | `SMTP_HOST`, `SMTP_FROM`                                 | Password reset email  | SMTP server and sender address                                                     |
 | `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | No                    | Optional SMTP connection settings; port `587` is the default                       |
@@ -150,13 +150,13 @@ Only customers can place grocery orders. Manager product operations, order queri
 
 The `vercel.json` serverless entry point is `api.js`. Configure the same required environment variables in the deployment platform. The local `src/server.js` entry point is used by `npm run dev` and `npm start`.
 
-Before deploying, configure the production MongoDB database, a unique `JWT_SECRET`, the exact frontend origin in `FRONTEND_URL`, and the provider keys needed by enabled features. Stripe Checkout uses redirects and server-side verification; this project does not configure Stripe webhooks.
+Before deploying, configure the production MongoDB database, a unique `JWT_SECRET`, the exact frontend origin in `FRONTEND_URL`, and the provider keys needed by enabled features. Put `STRIPE_SECRET_KEY` in the API environment. Set `GEMINI_API_KEY` here only if using this API's `/api/ai/*` routes; the Next.js website assistant reads its Gemini key from the web deployment environment. Stripe Checkout uses redirects and server-side verification; this project does not configure Stripe webhooks.
 
 ## Troubleshooting
 
 - **Database connection fails:** verify `MONGODB_URI` and `MONGODB_DB_NAME`.
 - **Browser cannot reach the API:** start the server and set the frontend API URL to `http://localhost:8000`; configure `FRONTEND_URL` for deployed origins.
 - **Stripe Checkout is unavailable:** configure `STRIPE_SECRET_KEY`.
-- **AI returns a configuration error:** set `GEMINI_API_KEY` on the server and restart it.
+- **Express AI routes return a configuration error:** set `GEMINI_API_KEY` in the API environment and restart or redeploy the API. For the website assistant, configure the key in the Next.js web environment instead.
 - **Photo upload is unavailable:** set `IMGBB_API_KEY`, or use an HTTP(S) image URL.
 - **Password reset email is unavailable:** configure SMTP settings; email delivery is required to send reset links.
