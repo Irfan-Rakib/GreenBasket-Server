@@ -963,7 +963,8 @@ const fakeStripeHttpClient = {
       const params = new URLSearchParams(typeof requestData === "string" ? requestData : "");
       stripePaymentMethodsValid =
         params.get("allowed_payment_method_types[0]") === "card"
-        && !params.has("payment_method_types[0]");
+        && !params.has("payment_method_types[0]")
+        && params.get("line_items[0][price_data][currency]") === "bdt";
       let amountTotal = 0;
       for (let index = 0; params.has(`line_items[${index}][price_data][unit_amount]`); index++) {
         amountTotal += Number(params.get(`line_items[${index}][price_data][unit_amount]`))
@@ -977,7 +978,7 @@ const fakeStripeHttpClient = {
         status: "open",
         payment_status: "unpaid",
         amount_total: amountTotal,
-        currency: "usd",
+        currency: "bdt",
         client_reference_id: params.get("client_reference_id"),
         metadata: {
           orderId: params.get("metadata[orderId]"),
@@ -1034,7 +1035,7 @@ try {
     token: stripeBuyerToken,
     body: { orderId: stripeOrderId },
   });
-  const sessionId = stripeCheckout.body?.sessionId;
+  let sessionId = stripeCheckout.body?.sessionId;
   const stripeOrderAmount = stripeOrderResponse.body?.amount;
   const fixtureSession = stripeSessions.get(sessionId);
   check(
@@ -1043,6 +1044,7 @@ try {
       && !!stripeCheckout.body?.url
       && stripePaymentMethodsValid
       && fixtureSession?.amount_total === Math.round(stripeOrderAmount * 100)
+      && fixtureSession?.currency === "bdt"
       && fixtureSession?.metadata?.orderId === stripeOrderId,
     JSON.stringify(stripeCheckout.raw)
   );
@@ -1057,6 +1059,24 @@ try {
     reusedCheckout.status === 201 && reusedCheckout.body?.sessionId === sessionId && stripeCreateCalls === 1,
     JSON.stringify(reusedCheckout.raw)
   );
+
+  fixtureSession.currency = "usd";
+  const replacedLegacyCheckout = await api("/api/payments/checkout", {
+    method: "POST",
+    token: stripeBuyerToken,
+    body: { orderId: stripeOrderId },
+  });
+  const replacementSessionId = replacedLegacyCheckout.body?.sessionId;
+  const replacementSession = stripeSessions.get(replacementSessionId);
+  check(
+    "retry replaces an open checkout session with the wrong currency",
+    replacedLegacyCheckout.status === 201
+      && replacementSessionId !== sessionId
+      && stripeSessions.get(sessionId)?.status === "expired"
+      && replacementSession?.currency === "bdt",
+    JSON.stringify(replacedLegacyCheckout.raw)
+  );
+  sessionId = replacementSessionId;
 
   const retrievesBeforeUnauthorizedVerify = stripeRetrieveCalls;
   const unauthorizedVerify = await api("/api/payments/verify", {

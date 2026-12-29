@@ -21,7 +21,7 @@ const toObjectId = (id, label = "id") => {
   return new ObjectId(id);
 };
 
-const currency = "usd";
+const currency = "bdt";
 
 export const createCheckoutSession = async (orderId, userId = null) => {
   const db = getDB();
@@ -50,10 +50,14 @@ export const createCheckoutSession = async (orderId, userId = null) => {
   if (existing?.status === "pending") {
     const current = await getStripe().checkout.sessions.retrieve(existing.transactionId);
     if (current.status === "open") {
-      if (!current.url) {
-        throw Object.assign(new Error("Stripe has not returned a checkout link yet. Try again shortly."), { statusCode: 502 });
+      if (current.currency !== currency || current.amount_total !== amount) {
+        await getStripe().checkout.sessions.expire(current.id);
+      } else {
+        if (!current.url) {
+          throw Object.assign(new Error("Stripe has not returned a checkout link yet. Try again shortly."), { statusCode: 502 });
+        }
+        return { sessionId: current.id, url: current.url, paymentId: existing._id.toString() };
       }
-      return { sessionId: current.id, url: current.url, paymentId: existing._id.toString() };
     }
     if (current.status === "complete") {
       if (current.payment_status === "paid") {
@@ -217,14 +221,14 @@ export const verifyPayment = async (sessionId, userId) => {
           db,
           order.sellerId,
           "order_paid",
-          `New confirmed order #${order._id.toString().slice(-6)} paid ($${order.amount}).`,
+          `New confirmed order #${order._id.toString().slice(-6)} paid (৳${Number(order.amount).toFixed(2)}).`,
           { orderId: order._id.toString(), listingId: order.listingId.toString() }
         ),
         createNotification(
           db,
           order.buyerId,
           "payment_success",
-          `Payment verified for order #${order._id.toString().slice(-6)} ($${order.amount}).`,
+          `Payment verified for order #${order._id.toString().slice(-6)} (৳${Number(order.amount).toFixed(2)}).`,
           { orderId: order._id.toString(), listingId: order.listingId.toString() }
         ),
       ]).catch((err) => console.warn("Payment notification failed:", err.message));

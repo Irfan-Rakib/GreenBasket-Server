@@ -25,6 +25,7 @@ The API is an independent Node.js project. Start it from `app/`; the frontend is
 - MongoDB native driver
 - JWT authentication and bcrypt password hashing
 - Stripe Checkout and cash on delivery
+- Product, cart, and order amounts use Bangladeshi taka (BDT); Stripe Checkout requests BDT without converting existing product price values.
 - Gemini grocery assistant and ImgBB image uploads
 
 ## Source layout
@@ -142,6 +143,7 @@ Only customers can place grocery orders. Manager product operations, order queri
 ## Payments and order lifecycle
 
 - Stripe Checkout sessions are created by the API and verified server-side when the customer returns to the success page.
+- Stripe BDT presentment depends on the connected account's country and currency eligibility. Bangladesh is not currently listed among Stripe's supported account countries; confirm eligibility with Stripe before relying on online payments.
 - Cash-on-delivery orders receive a transaction record; the payment is marked paid when delivery is confirmed.
 - The API has no Stripe webhook. Configure the frontend origin in `FRONTEND_URL` for success and cancellation redirects.
 - Cancelling an eligible unpaid Stripe checkout expires its session and releases reserved product stock.
