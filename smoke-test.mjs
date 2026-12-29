@@ -948,6 +948,7 @@ const stripeSessions = new Map();
 let stripeCreateCalls = 0;
 let stripeRetrieveCalls = 0;
 let stripeExpireCalls = 0;
+let stripePaymentMethodsValid = false;
 const stripeResponse = (status, data) => ({
   getStatusCode: () => status,
   getHeaders: () => ({ "request-id": `req_smoke_${stripeCreateCalls}_${stripeRetrieveCalls}_${stripeExpireCalls}` }),
@@ -960,6 +961,9 @@ const fakeStripeHttpClient = {
     if (method === "POST" && requestPath === "/v1/checkout/sessions") {
       stripeCreateCalls++;
       const params = new URLSearchParams(typeof requestData === "string" ? requestData : "");
+      stripePaymentMethodsValid =
+        params.get("allowed_payment_method_types[0]") === "card"
+        && !params.has("payment_method_types[0]");
       let amountTotal = 0;
       for (let index = 0; params.has(`line_items[${index}][price_data][unit_amount]`); index++) {
         amountTotal += Number(params.get(`line_items[${index}][price_data][unit_amount]`))
@@ -1037,6 +1041,7 @@ try {
     "Stripe checkout uses order total in cents and returns a hosted URL",
     stripeCheckout.status === 201
       && !!stripeCheckout.body?.url
+      && stripePaymentMethodsValid
       && fixtureSession?.amount_total === Math.round(stripeOrderAmount * 100)
       && fixtureSession?.metadata?.orderId === stripeOrderId,
     JSON.stringify(stripeCheckout.raw)
